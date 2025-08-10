@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>MyBank — Mobile Banking Demo</title>
+<style>
+  :root{
+    --bg:#f4f7fb; --card:#fff; --muted:#5b6b7a; --accent:#0b5ed7;
+    --glass: rgba(255,255,255,0.7);
+  }
+  [data-theme="dark"]{
+    --bg:#0b1220; --card:#081025; --muted:#9aa9bd; --accent:#4aa3ff; --glass: rgba(255,255,255,0.03);
+  }
+
+  /* Reset / base */
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    background:linear-gradient(180deg,var(--bg), #e9f0fb 120%);
+    color: #071428; -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+    min-height:100vh;
+  }
+
+  /* App shell */
+  .app{
+    max-width:980px; margin:18px auto; padding:16px;
+  }
+  header{
+    display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px;
+  }
+  .brand{display:flex; gap:12px; align-items:center;}
+  .logo{
+    width:46px; height:46px; border-radius:10px; display:grid; place-items:center;
+    background:linear-gradient(135deg, var(--accent), #0856c4); color:white; font-weight:700;
+    box-shadow: 0 6px 18px rgba(5,40,90,0.12);
+  }
+  .brand h1{font-size:16px; margin:0}
+  .brand p{margin:0; font-size:12px; color:var(--muted)}
+
+  .controls{display:flex; gap:8px; align-items:center;}
+  .btn{
+    border:0; padding:8px 12px; border-radius:10px; font-weight:600; cursor:pointer;
+    background:var(--card); box-shadow: 0 2px 6px rgba(8,14,24,0.06);
+  }
+  .btn.primary{background:var(--accent); color:white}
+  .icon-btn{display:inline-flex;gap:8px; align-items:center; padding:8px; border-radius:10px; background:var(--card)}
+  .toggle{display:flex; gap:6px; align-items:center; font-size:13px; color:var(--muted)}
+
+  /* Layout */
+  .main{
+    display:grid; grid-template-columns: 1fr; gap:14px;
+  }
+  .card{
+    background:var(--card); border-radius:14px; padding:14px; box-shadow: 0 6px 20px rgba(8,14,24,0.06);
+  }
+
+  /* Login / Register area */
+  .auth{
+    max-width:460px; margin:10px auto;
+  }
+  form{display:flex; flex-direction:column; gap:10px}
+  input[type="text"], input[type="password"], input[type="email"], input[type="number"]{
+    padding:12px; border-radius:10px; border:1px solid rgba(16,24,40,0.06); font-size:15px;
+    background:transparent;
+  }
+  .muted{color:var(--muted); font-size:13px}
+
+  /* Dashboard */
+  .dashboard-grid{
+    display:grid; grid-template-columns: 1fr; gap:12px;
+  }
+  .account-row{display:flex; gap:12px; align-items:center; justify-content:space-between;}
+  .balance{font-size:20px; font-weight:700}
+  .small{font-size:13px; color:var(--muted)}
+
+  .quick-actions{display:flex; gap:10px; overflow:auto; padding-bottom:6px;}
+  .action{
+    min-width:90px; padding:10px; border-radius:12px; background:var(--glass); text-align:center;
+    box-shadow: inset 0 -1px rgba(0,0,0,0.03);
+  }
+  .action .a{font-weight:700}
+
+  .accounts{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+  .acct{padding:12px; border-radius:12px; background:linear-gradient(180deg,var(--card), rgba(255,255,255,0.02))}
+
+  .tx-list{display:flex; flex-direction:column; gap:8px; margin-top:8px}
+  .tx{display:flex; justify-content:space-between; align-items:center; padding:10px; border-radius:10px; background:var(--glass)}
+  .tx .left{display:flex; gap:10px; align-items:center}
+  .avatar{width:40px; height:40px; border-radius:8px; background:linear-gradient(135deg,#fff, #f0f6ff); display:grid; place-items:center; font-weight:700; color:#0b3f76}
+
+  footer{margin-top:18px; text-align:center; color:var(--muted); font-size:13px}
+
+  /* Responsive */
+  @media(min-width:720px){
+    .main{grid-template-columns: 360px 1fr; align-items:start}
+    .dashboard-grid{grid-template-columns: 1fr}
+    .accounts{grid-template-columns: 1fr}
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app" data-theme="">
+  <header>
+    <div class="brand">
+      <div class="logo">MB</div>
+      <div>
+        <h1>MyBank</h1>
+        <p class="small">Mobile banking — demo UI</p>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="toggle">
+        <label style="display:flex; gap:8px; align-items:center; cursor:pointer">
+          <input id="themeToggle" type="checkbox" /> <span class="small">Dark</span>
+        </label>
+      </div>
+      <button class="btn" id="showRegister">Register</button>
+      <button class="btn primary" id="showLogin">Login</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- Left column / auth or accounts -->
+    <div id="leftColumn">
+      <div class="card auth" id="authCard">
+        <h2 id="authTitle">Welcome back</h2>
+        <p class="muted" id="authSub">Sign in to access your accounts</p>
+
+        <form id="authForm">
+          <input id="email" type="email" placeholder="Email" required />
+          <input id="password" type="password" placeholder="Password" required />
+          <div style="display:flex; gap:8px;">
+            <button type="submit" class="btn primary">Sign in</button>
+            <button type="button" id="guestBtn" class="btn">Guest</button>
+          </div>
+        </form>
+
+        <div style="margin-top:10px; font-size:13px; color:var(--muted)">
+          Not a member? <a href="#" id="toRegister">Create account</a>
+        </div>
+      </div>
+
+      <!-- When logged in: small account snapshot -->
+      <div class="card" id="accountSummary" style="display:none">
+        <div class="account-row">
+          <div>
+            <div class="small">Available Balance</div>
+            <div class="balance" id="availableBalance">$0.00</div>
+          </div>
+          <div style="text-align:right">
+            <div class="small">Primary</div>
+            <div id="acctMask" class="small">•••• 1234</div>
+          </div>
+        </div>
+
+        <div style="margin-top:12px" class="small">Recent activity</div>
+        <div class="tx-list" id="miniTx"></div>
+      </div>
+    </div>
+
+    <!-- Right column / dashboard -->
+    <div id="rightColumn">
+      <section id="dashboardArea" style="display:none">
+        <div class="card">
+          <div class="account-row">
+            <div>
+              <div class="small">Hello, <span id="userName">User</span></div>
+              <div class="balance" id="mainBalance">$0.00</div>
+            </div>
+            <div>
+              <div class="small">Card ending</div>
+              <div class="small" id="cardEnding">•••• 1234</div>
+            </div>
+          </div>
+
+          <div style="margin-top:12px">
+            <div class="quick-actions" id="quickActions">
+              <div class="action"><div class="a">Pay</div><div class="small">Send money</div></div>
+              <div class="action"><div class="a">Deposit</div><div class="small">Take photo</div></div>
+              <div class="action"><div class="a">Paybill</div><div class="small">Bills</div></div>
+              <div class="action"><div class="a">ATM</div><div class="small">Find ATM</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <h3 style="margin:0 0 8px 0">Accounts</h3>
+          <div class="accounts">
+            <div class="acct">
+              <div class="small">Checking</div>
+              <div style="font-weight:700; font-size:18px" id="checkingBal">$0.00</div>
+              <div class="small">Acct ••1234</div>
+            </div>
+            <div class="acct">
+              <div class="small">Savings</div>
+              <div style="font-weight:700; font-size:18px" id="savingsBal">$0.00</div>
+              <div class="small">Acct ••5678</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <h3 style="margin:0 0 8px 0">Transactions</h3>
+          <div class="tx-list" id="transactions"></div>
+        </div>
+      </section>
+
+      <section id="welcomeArea" class="card" style="display:block;">
+        <h2 style="margin-top:0">Welcome to MyBank</h2>
+        <p class="muted">A demo Chase-style mobile banking UI. Login to see sample accounts and transactions. Use the Guest button to try it instantly.</p>
+        <div style="margin-top:12px">
+          <button class="btn primary" id="openLogin">Sign in</button>
+          <button class="btn" id="openRegister">Create account</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>Demo UI — not a real bank. Replace branding and connect a secure backend before collecting real data.</footer>
+</div>
+
+<script>
+  // ---- Theme handling ----
+  const app = document.getElementById('app');
+  const themeToggle = document.getElementById('themeToggle');
+  const savedTheme = localStorage.getItem('mb:theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  setTheme(savedTheme);
+  themeToggle.checked = (savedTheme === 'dark');
+  themeToggle.addEventListener('change', () => {
+    setTheme(themeToggle.checked ? 'dark' : 'light');
+    localStorage.setItem('mb:theme', themeToggle.checked ? 'dark' : 'light');
+  });
+  function setTheme(t){
+    app.setAttribute('data-theme', t === 'dark' ? 'dark' : '');
+  }
+
+  // ---- Simple client-side auth (DEMO ONLY) ----
+  const showLogin = document.getElementById('showLogin');
+  const showRegister = document.getElementById('showRegister');
+  const authCard = document.getElementById('authCard');
+  const authTitle = document.getElementById('authTitle');
+  const authSub = document.getElementById('authSub');
+  const authForm = document.getElementById('authForm');
+  const toRegister = document.getElementById('toRegister');
+  const guestBtn = document.getElementById('guestBtn');
+  const openLogin = document.getElementById('openLogin');
+  const openRegister = document.getElementById('openRegister');
+
+  const welcomeArea = document.getElementById('welcomeArea');
+  const dashboardArea = document.getElementById('dashboardArea');
+  const accountSummary = document.getElementById('accountSummary');
+
+  const userNameEl = document.getElementById('userName');
+  const mainBalance = document.getElementById('mainBalance');
+  const availableBalance = document.getElementById('availableBalance');
+  const checkingBal = document.getElementById('checkingBal');
+  const savingsBal = document.getElementById('savingsBal');
+  const transactionsEl = document.getElementById('transactions');
+  const miniTx = document.getElementById('miniTx');
+
+  function setLoggedIn(user){
+    document.getElementById('leftColumn').querySelector('#authCard').style.display = 'none';
+    welcomeArea.style.display = 'none';
+    dashboardArea.style.display = 'block';
+    accountSummary.style.display = 'block';
+
+    userNameEl.textContent = user.name || user.email.split('@')[0];
+    const total = user.balances.checking + user.balances.savings;
+    mainBalance.textContent = formatCurrency(total);
+    availableBalance.textContent = formatCurrency(total);
+    checkingBal.textContent = formatCurrency(user.balances.checking);
+    savingsBal.textContent = formatCurrency(user.balances.savings);
+    document.getElementById('acctMask').textContent = '•••• ' + user.card.slice(-4);
+    document.getElementById('cardEnding').textContent = '•••• ' + user.card.slice(-4);
+
+    // transactions
+    renderTx(user.transactions, transactionsEl, 8);
+    renderTx(user.transactions.slice(0,3), miniTx, 3);
+    localStorage.setItem('mb:currentUser', JSON.stringify(user));
+  }
+
+  function logoutToWelcome(){
+    localStorage.removeItem('mb:currentUser');
+    document.getElementById('leftColumn').querySelector('#authCard').style.display = '';
+    welcomeArea.style.display = 'block';
+    dashboardArea.style.display = 'none';
+    accountSummary.style.display = 'none';
+  }
+
+  function formatCurrency(v){ return v.toLocaleString(undefined, {style:'currency', currency:'USD'}); }
+
+  // sample guest account
+  const guestUser = {
+    name: 'Sean', email: 'guest@demo.local',
+    card: '4111222233334444',
+    balances: {checking: 2345.67, savings: 10234.10},
+    transactions: [
+      {who:'Starbucks', when:'Aug 8', amt:-6.45},
+      {who:'Paycheck', when:'Aug 1', amt:2300.00},
+      {who:'Electric Co', when:'Jul 29', amt:-120.23},
+      {who:'Spotify', when:'Jul 25', amt:-9.99},
+      {who:'Grocery', when:'Jul 20', amt:-78.34},
+    ]
+  };
+
+  // basic render
+  function renderTx(list, container, max){
+    container.innerHTML = '';
+    (list||[]).slice(0,max||99).forEach(t=>{
+      const el = document.createElement('div');
+      el.className = 'tx';
+      el.innerHTML = `
+        <div class="left">
+          <div class="avatar">${(t.who||'?').slice(0,2).toUpperCase()}</div>
+          <div>
+            <div style="font-weight:700">${t.who}</div>
+            <div class="small">${t.when}</div>
+          </div>
+        </div>
+        <div style="text-align:right; min-width:90px">
+          <div style="font-weight:700">${formatCurrency(Math.abs(t.amt))}</div>
+          <div class="small">${t.amt<0? 'Debit':'Credit'}</div>
+        </div>`;
+      container.appendChild(el);
+    });
+  }
+
+  // --- Event wiring ---
+  showLogin.onclick = () => { authTitle.textContent = 'Welcome back'; authSub.textContent='Sign in to access your accounts'; };
+  showRegister.onclick = () => { authTitle.textContent = 'Create account'; authSub.textContent='Enter details to create demo account'; };
+  toRegister.onclick = (e)=>{ e.preventDefault(); authTitle.textContent='Create account'; authSub.textContent='Enter details to create demo account'; };
+
+  authForm.onsubmit = (e)=>{
+    e.preventDefault();
+    const email = document.getElementById('email').value.trim();
+    const pwd = document.getElementById('password').value.trim();
+
+    // Very simple mock: if email contains "demo" use guest; otherwise create a simple demo user
+    if(email === '' || pwd === '') return alert('Please fill both fields (demo).');
+
+    if(email === guestUser.email){
+      setLoggedIn(guestUser);
+      return;
+    }
+
+    // create a fake user with random card and small balances
+    const randCard = '5' + (''+Math.floor(Math.random()*1e15)).padStart(15,'0');
+    const newUser = {
+      name: email.split('@')[0],
+      email, card: randCard,
+      balances: {checking: Math.round(Math.random()*4000*100)/100, savings: Math.round(Math.random()*15000*100)/100},
+      transactions: [
+        {who:'Welcome Bonus', when: new Date().toLocaleDateString(), amt:100.00},
+        {who:'Demo Deposit', when: 'Jul 28', amt:50.00},
+      ]
+    };
+    setLoggedIn(newUser);
+  };
+
+  guestBtn.onclick = ()=>{ setLoggedIn(guestUser); };
+  openLogin.onclick = ()=>{ document.getElementById('email').focus(); window.scrollTo({top:0, behavior:'smooth'}); };
+  openRegister.onclick = ()=>{ authTitle.textContent='Create account'; document.getElementById('email').focus(); window.scrollTo({top:0, behavior:'smooth'}); };
+
+  // Keep session if stored
+  const stored = localStorage.getItem('mb:currentUser');
+  if(stored){
+    try{ setLoggedIn(JSON.parse(stored)); }
+    catch(e){ localStorage.removeItem('mb:currentUser'); }
+  }
+
+  // Quick way to logout via double click header logo (demo convenience)
+  document.querySelector('.logo').addEventListener('dblclick', ()=>{
+    if(confirm('Log out demo user?')) logoutToWelcome();
+  });
+
+  // Accessibility small improvement: focus styles
+  document.addEventListener('keydown',(e)=>{ if(e.key==='/' && !e.target.matches('input,textarea')){ e.preventDefault(); document.getElementById('email').focus(); }});
+</script>
+</body>
+</html>
